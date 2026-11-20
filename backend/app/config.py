@@ -13,3 +13,5 @@ DB_PASSWORD = os.getenv("POSTGRES_PASSWORD", "12345")
 
 API_PORT = int(os.getenv("API_PORT", "8000"))
 API_HOST = os.getenv("API_HOST", "0.0.0.0")
+
+MAPBOX_TOKEN = os.getenv("MAPBOX_TOKEN", "")

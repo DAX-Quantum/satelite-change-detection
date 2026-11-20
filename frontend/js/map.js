@@ -4,8 +4,69 @@
  */
 
 let mapInstance = null;
+let currentTileLayer = null;
 let regionsLayer = null;
 let footprintsLayer = null;
+let mapboxAccessToken = '';
+let currentBasemap = 'carto-dark';
+
+const BASE_LAYERS = {
+  'carto-dark': {
+    name: 'CartoDB DarkMatter',
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    options: {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      attribution: '&copy; <a href="https://carto.com/">CARTO</a>'
+    },
+    requiresKey: false
+  },
+  'esri-satellite': {
+    name: 'ESRI World Satellite',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    options: {
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+    },
+    requiresKey: false
+  },
+  'mapbox-satellite-streets': {
+    name: 'Mapbox Satellite Streets',
+    url: 'https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token={token}',
+    options: {
+      maxZoom: 22,
+      attribution: '&copy; <a href="https://www.mapbox.com/">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
+    },
+    requiresKey: true
+  },
+  'mapbox-satellite': {
+    name: 'Mapbox Pure Satellite',
+    url: 'https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/256/{z}/{x}/{y}@2x?access_token={token}',
+    options: {
+      maxZoom: 22,
+      attribution: '&copy; <a href="https://www.mapbox.com/">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
+    },
+    requiresKey: true
+  },
+  'mapbox-dark': {
+    name: 'Mapbox Dark',
+    url: 'https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/256/{z}/{x}/{y}@2x?access_token={token}',
+    options: {
+      maxZoom: 22,
+      attribution: '&copy; <a href="https://www.mapbox.com/">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
+    },
+    requiresKey: true
+  },
+  'mapbox-streets': {
+    name: 'Mapbox Streets',
+    url: 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token={token}',
+    options: {
+      maxZoom: 22,
+      attribution: '&copy; <a href="https://www.mapbox.com/">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
+    },
+    requiresKey: true
+  }
+};
 
 const REGION_COLORS = {
   urban: '#f43f5e',       // Vivid Neon Rose
@@ -28,15 +89,133 @@ function initMap() {
     attributionControl: false
   }).setView([22.5937, 78.9629], 5);
 
-  // CartoDB DarkMatter tiles for sleek cyber/space aesthetics
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    maxZoom: 18,
-    subdomains: 'abcd',
-  }).addTo(mapInstance);
+  // Apply default basemap
+  switchBaseLayer(currentBasemap);
 
   // Load GeoJSON layers from PostGIS API
   loadRegionsLayer();
   loadFootprintsLayer();
+
+  // Initialize Mapbox configuration
+  initMapboxConfig();
+}
+
+function switchBaseLayer(layerKey) {
+  if (!mapInstance) return;
+  const config = BASE_LAYERS[layerKey];
+  if (!config) return;
+
+  if (config.requiresKey && (!mapboxAccessToken || !mapboxAccessToken.trim())) {
+    alert('Mapbox layers require an Access Token (starts with pk....).\n\nPlease enter your key in the "Mapbox Access Token" box on the right.');
+    const input = document.getElementById('mapbox-token-input');
+    if (input) {
+      input.focus();
+      input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    const select = document.getElementById('map-baselayer-select');
+    if (select) select.value = currentBasemap;
+    return;
+  }
+
+  currentBasemap = layerKey;
+  const select = document.getElementById('map-baselayer-select');
+  if (select && select.value !== layerKey) {
+    select.value = layerKey;
+  }
+
+  if (currentTileLayer) {
+    mapInstance.removeLayer(currentTileLayer);
+  }
+
+  let tileUrl = config.url;
+  if (config.requiresKey) {
+    tileUrl = tileUrl.replace('{token}', encodeURIComponent(mapboxAccessToken.trim()));
+  }
+
+  currentTileLayer = L.tileLayer(tileUrl, config.options);
+  currentTileLayer.addTo(mapInstance);
+  currentTileLayer.bringToBack();
+}
+
+async function initMapboxConfig() {
+  // 1. Check localStorage
+  const storedToken = localStorage.getItem('sat_mapbox_token');
+  if (storedToken && storedToken.trim()) {
+    mapboxAccessToken = storedToken.trim();
+  } else {
+    // 2. Fallback to backend /api/config
+    try {
+      const res = await fetch('/api/config');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.mapbox_token && data.mapbox_token.trim()) {
+          mapboxAccessToken = data.mapbox_token.trim();
+        }
+      }
+    } catch (e) {
+      // Backend not running
+    }
+  }
+
+  updateMapboxUIState();
+
+  // If token is configured, auto-switch to Mapbox Satellite Streets
+  if (mapboxAccessToken) {
+    switchBaseLayer('mapbox-satellite-streets');
+  }
+}
+
+function saveMapboxToken() {
+  const input = document.getElementById('mapbox-token-input');
+  if (!input) return;
+  const token = input.value.trim();
+  if (!token) {
+    alert('Please enter your Mapbox access token (starts with pk....)');
+    return;
+  }
+
+  mapboxAccessToken = token;
+  localStorage.setItem('sat_mapbox_token', token);
+  updateMapboxUIState();
+  switchBaseLayer('mapbox-satellite-streets');
+}
+
+function clearMapboxToken() {
+  mapboxAccessToken = '';
+  localStorage.removeItem('sat_mapbox_token');
+  const input = document.getElementById('mapbox-token-input');
+  if (input) input.value = '';
+  updateMapboxUIState();
+  switchBaseLayer('carto-dark');
+}
+
+function updateMapboxUIState() {
+  const badge = document.getElementById('mapbox-status-badge');
+  const clearBtn = document.getElementById('btn-clear-token');
+  const tokenMsg = document.getElementById('mapbox-token-msg');
+  const input = document.getElementById('mapbox-token-input');
+
+  if (mapboxAccessToken) {
+    if (badge) {
+      badge.textContent = 'Active';
+      badge.style.background = 'rgba(16, 185, 129, 0.2)';
+      badge.style.color = '#10b981';
+      badge.style.border = '1px solid #10b981';
+    }
+    if (clearBtn) clearBtn.style.display = 'inline';
+    if (tokenMsg) tokenMsg.textContent = 'Token active & saved';
+    if (input && !input.value) input.value = mapboxAccessToken;
+  } else {
+    if (badge) {
+      badge.textContent = 'Not Set';
+      badge.style.background = 'rgba(255, 255, 255, 0.08)';
+      badge.style.color = 'var(--text-dim)';
+      badge.style.border = '1px solid rgba(255,255,255,0.1)';
+    }
+    if (clearBtn) clearBtn.style.display = 'none';
+    if (tokenMsg) tokenMsg.textContent = 'Free basemaps active (CartoDB/ESRI)';
+    if (input) input.value = '';
+  }
 }
 
 async function loadRegionsLayer() {

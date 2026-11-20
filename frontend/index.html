@@ -168,7 +168,18 @@
             <svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/></svg>
             Interactive Geospatial Observation Map (PostGIS WGS84 SRID 4326)
           </h3>
-          <div style="display: flex; gap: 10px; align-items: center;">
+          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <label for="map-baselayer-select" style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Basemap:</label>
+              <select id="map-baselayer-select" onchange="switchBaseLayer(this.value)" style="background: rgba(16, 26, 52, 0.9); border: 1px solid rgba(0, 242, 254, 0.3); color: #fff; padding: 4px 8px; border-radius: 6px; font-size: 12px; outline: none; cursor: pointer;">
+                <option value="carto-dark">CartoDB Dark (Default)</option>
+                <option value="esri-satellite">ESRI World Satellite</option>
+                <option value="mapbox-satellite-streets">Mapbox Satellite + Streets</option>
+                <option value="mapbox-satellite">Mapbox Pure Satellite</option>
+                <option value="mapbox-dark">Mapbox Dark</option>
+                <option value="mapbox-streets">Mapbox Streets</option>
+              </select>
+            </div>
             <label style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; cursor: pointer;">
               <input type="checkbox" id="toggle-footprints-chk" checked onchange="toggleFootprints(this.checked)">
               Show Satellite Footprints
@@ -182,6 +193,28 @@
           </div>
           
           <div class="map-controls-panel">
+            <!-- Mapbox Key Input Card -->
+            <div class="mapbox-config-box" style="background: rgba(10, 20, 42, 0.85); border: 1px solid rgba(0, 242, 254, 0.25); border-radius: 8px; padding: 12px; margin-bottom: 4px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--neon-cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 2l-2 2m-1-1l-3 3m2-2l-3 3m2-2l-4 4a6.5 6.5 0 1 1-7-7l4-4"/>
+                    <circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>
+                  </svg>
+                  <strong style="font-size: 12px; color: #ffffff;">Mapbox Access Token</strong>
+                </div>
+                <span id="mapbox-status-badge" style="font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; background: rgba(255,255,255,0.08); color: var(--text-dim);">Not Set</span>
+              </div>
+              <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+                <input type="password" id="mapbox-token-input" placeholder="Paste pk.eyJ1... key here" style="flex: 1; font-size: 11px; padding: 6px 8px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #fff; font-family: var(--font-mono); outline: none;">
+                <button id="btn-save-token" onclick="saveMapboxToken()" style="padding: 6px 12px; font-size: 11px; font-weight: 700; background: var(--gradient-primary); color: #020617; border: none; border-radius: 6px; cursor: pointer; transition: all 0.2s;">Save</button>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--text-dim);">
+                <span id="mapbox-token-msg">Saved locally in browser</span>
+                <a href="#" onclick="clearMapboxToken(); return false;" id="btn-clear-token" style="color: var(--neon-rose); text-decoration: none; display: none;">Clear key</a>
+              </div>
+            </div>
+
             <h4 style="font-size: 14px; font-weight: 600; color: #ffffff;">Region Legend</h4>
             <div class="map-legend">
               <div class="legend-item"><div class="legend-color" style="background: #f43f5e;"></div><span>Urban / Megacity (Delhi, Mumbai, Bengaluru)</span></div>
