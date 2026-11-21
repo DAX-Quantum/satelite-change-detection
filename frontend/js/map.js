@@ -67,6 +67,7 @@ const BASE_LAYERS = {
     requiresKey: true
   }
 };
+const mapDataState = { regions: null, observations: null, errors: [] };
 
 const REGION_COLORS = {
   urban: '#f43f5e',       // Vivid Neon Rose
@@ -76,6 +77,16 @@ const REGION_COLORS = {
   wetland: '#00f2fe',     // Electric Cyan
   default: '#a855f7'      // Cosmic Purple
 };
+
+function escapeMapHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+}
 
 function initMap() {
   if (mapInstance) return;
@@ -223,6 +234,8 @@ async function loadRegionsLayer() {
     const res = await fetch('/api/spatial/regions');
     if (!res.ok) throw new Error('Failed to load regions');
     const geojsonData = await res.json();
+    mapDataState.regions = geojsonData.features?.length ?? 0;
+    updateMapDataStatus();
 
     if (regionsLayer && mapInstance) {
       mapInstance.removeLayer(regionsLayer);
@@ -291,22 +304,48 @@ async function loadRegionsLayer() {
       }
     }).addTo(mapInstance);
 
+    if (regionsLayer.getLayers().length > 0) {
+      mapInstance.fitBounds(regionsLayer.getBounds(), { padding: [30, 30], maxZoom: 8 });
+    }
+
   } catch (err) {
     console.error('Error rendering regions layer:', err);
+    mapDataState.errors.push('regions');
+    updateMapDataStatus();
   }
 }
 
 async function loadFootprintsLayer() {
   try {
-    const res = await fetch('/api/spatial/observations?limit=40');
+    const res = await fetch('/api/spatial/observations?limit=100');
     if (!res.ok) throw new Error('Failed to load observation footprints');
     const geojsonData = await res.json();
+    const observations = geojsonData.features ?? [];
+    mapDataState.observations = observations.length;
+    updateMapDataStatus();
+
+    // Sample observations can share one footprint, so draw each unique shape once
+    // and expose all of its observation records in the popup.
+    const groupedFeatures = new Map();
+    observations.forEach((feature) => {
+      const geometryKey = JSON.stringify(feature.geometry);
+      if (!groupedFeatures.has(geometryKey)) {
+        groupedFeatures.set(geometryKey, {
+          ...feature,
+          properties: { ...feature.properties, observations: [] }
+        });
+      }
+      groupedFeatures.get(geometryKey).properties.observations.push(feature.properties);
+    });
 
     if (footprintsLayer && mapInstance) {
       mapInstance.removeLayer(footprintsLayer);
     }
 
-    footprintsLayer = L.geoJSON(geojsonData, {
+    footprintsLayer = L.geoJSON({
+      type: 'FeatureCollection',
+      features: [...groupedFeatures.values()]
+    }, {
       style: () => ({
         color: '#00f2fe',
         weight: 1.5,
@@ -317,15 +356,19 @@ async function loadFootprintsLayer() {
       }),
       onEachFeature: (feature, layer) => {
         const p = feature.properties;
+        const observationRows = p.observations.map((observation) => `
+          <div style="font-size: 11px; line-height: 1.5; color: #cbd5e1; margin-top: 6px;">
+            <b>${escapeMapHtml(observation.observation_date)}</b> · ${escapeMapHtml(observation.image_reference)}<br/>
+            ${escapeMapHtml(observation.satellite_name)} · ${escapeMapHtml(observation.sensor_name)} (${escapeMapHtml(observation.sensor_type)})<br/>
+            Ground resolution: ${escapeMapHtml(observation.resolution_m ?? 'N/A')} m/px
+          </div>
+        `).join('');
         layer.bindPopup(`
           <div style="font-family: 'Inter', sans-serif; background: #070c1d; color: #f8fafc; padding: 8px; border-radius: 6px; border: 1px solid #00f2fe;">
-            <strong style="font-size: 13px; color: #00f2fe;">${p.image_reference}</strong><br/>
-            <span style="font-size: 11px; color: #c084fc; font-weight: 600;">${p.satellite_name} • ${p.sensor_name}</span>
+            <strong style="font-size: 13px; color: #00f2fe;">${escapeMapHtml(p.region_name)}</strong><br/>
+            <span style="font-size: 11px; color: #c084fc; font-weight: 600;">${escapeMapHtml(p.observations.length)} satellite observation(s)</span>
             <hr style="margin: 6px 0; border: none; border-top: 1px solid rgba(255,255,255,0.1);"/>
-            <div style="font-size: 11px; line-height: 1.5; color: #cbd5e1;">
-              <div>Date: <b>${p.observation_date}</b></div>
-              <div>Ground Resolution: <b>${p.resolution}m/px</b></div>
-            </div>
+            ${observationRows}
           </div>
         `);
       }
@@ -336,7 +379,31 @@ async function loadFootprintsLayer() {
 
   } catch (err) {
     console.error('Error rendering footprints layer:', err);
+    mapDataState.errors.push('observations');
+    updateMapDataStatus();
   }
+}
+
+function updateMapDataStatus() {
+  const status = document.getElementById('map-data-status');
+  if (!status) return;
+
+  if (mapDataState.errors.length > 0) {
+    status.textContent = `Unable to load ${[...new Set(mapDataState.errors)].join(' and ')} map data. Check that the API and database are running.`;
+    return;
+  }
+
+  if (mapDataState.regions === null || mapDataState.observations === null) {
+    status.textContent = 'Loading region boundaries and satellite observations...';
+    return;
+  }
+
+  if (mapDataState.regions === 0 && mapDataState.observations === 0) {
+    status.textContent = 'No map data returned. Load the operational tables with the ETL pipeline.';
+    return;
+  }
+
+  status.textContent = `Showing ${mapDataState.regions} region(s) and ${mapDataState.observations} satellite observation(s). Click a footprint to inspect its records.`;
 }
 
 function toggleFootprints(visible) {
