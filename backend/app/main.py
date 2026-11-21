@@ -46,8 +46,11 @@ def health_check():
 
 @app.get("/api/config")
 def get_client_config():
+    from dotenv import dotenv_values
+    env_vals = dotenv_values(PROJECT_ROOT / ".env")
+    token = env_vals.get("MAPBOX_TOKEN") or os.getenv("MAPBOX_TOKEN", "")
     return {
-        "mapbox_token": os.getenv("MAPBOX_TOKEN", "")
+        "mapbox_token": token
     }
 
 

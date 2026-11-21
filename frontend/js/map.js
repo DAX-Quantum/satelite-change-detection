@@ -8,7 +8,7 @@ let currentTileLayer = null;
 let regionsLayer = null;
 let footprintsLayer = null;
 let mapboxAccessToken = '';
-let currentBasemap = 'carto-dark';
+let currentBasemap = 'mapbox-satellite-streets';
 
 const BASE_LAYERS = {
   'carto-dark': {

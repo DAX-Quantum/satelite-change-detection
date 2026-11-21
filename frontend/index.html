@@ -172,12 +172,12 @@
             <div style="display: flex; align-items: center; gap: 6px;">
               <label for="map-baselayer-select" style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Basemap:</label>
               <select id="map-baselayer-select" onchange="switchBaseLayer(this.value)" style="background: rgba(16, 26, 52, 0.9); border: 1px solid rgba(0, 242, 254, 0.3); color: #fff; padding: 4px 8px; border-radius: 6px; font-size: 12px; outline: none; cursor: pointer;">
-                <option value="carto-dark">CartoDB Dark (Default)</option>
-                <option value="esri-satellite">ESRI World Satellite</option>
-                <option value="mapbox-satellite-streets">Mapbox Satellite + Streets</option>
+                <option value="mapbox-satellite-streets" selected>Mapbox Satellite + Streets</option>
                 <option value="mapbox-satellite">Mapbox Pure Satellite</option>
                 <option value="mapbox-dark">Mapbox Dark</option>
                 <option value="mapbox-streets">Mapbox Streets</option>
+                <option value="carto-dark">CartoDB Dark</option>
+                <option value="esri-satellite">ESRI World Satellite</option>
               </select>
             </div>
             <label style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; cursor: pointer;">
