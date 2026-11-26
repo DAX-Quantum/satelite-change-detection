@@ -90,10 +90,10 @@ land_covers = [
 LC_BY_NAME = {lc["name"]: lc["land_cover_id"] for lc in land_covers}
 
 # ---------------------------------------------------------------
-# 5. TIME SERIES: quarterly observations, 2021-01-01 .. 2024-10-01
+# 5. TIME SERIES: quarterly observations, 2021-01-01 .. 2025-10-01
 # ---------------------------------------------------------------
 quarters = []
-for year in range(2021, 2025):
+for year in range(2021, 2026):
     for month in (1, 4, 7, 10):
         quarters.append(date(year, month, 1))
 
@@ -172,11 +172,11 @@ for region in regions:
         obs_id += 1
 
 # ---------------------------------------------------------------
-# 6. CHANGE_EVENT: year-over-year dominant shift per region
+# 6. CHANGE_EVENT: year-over-year dominant & secondary shifts per region
 # ---------------------------------------------------------------
 change_events = []
 change_id = 1
-years = [2021, 2022, 2023, 2024]
+years = [2021, 2022, 2023, 2024, 2025]
 
 for region in regions:
     for y1, y2 in zip(years, years[1:]):
@@ -202,6 +202,36 @@ for region in regions:
             "changed_area": changed_area,
         })
         change_id += 1
+
+    # Add a secondary multi-year transition (2021 -> 2025) for richer change diversity
+    a_start = year_snapshot.get((region["region_id"], 2021))
+    a_end = year_snapshot.get((region["region_id"], 2025))
+    if a_start and a_end:
+        deltas = {name: a_end[name] - a_start[name] for name in a_start}
+        gainers = sorted([(v, k) for k, v in deltas.items() if v > 0], reverse=True)
+        losers = sorted([(v, k) for k, v in deltas.items() if v < 0])
+        if len(gainers) >= 2 and len(losers) >= 2:
+            sec_gain_val, sec_to = gainers[1]
+            sec_loss_val, sec_from = losers[1]
+            sec_area = round(min(sec_gain_val, abs(sec_loss_val)), 2)
+        elif gainers and losers:
+            sec_area = round(min(gainers[0][0], abs(losers[0][0])) * 0.45, 2)
+            sec_to = gainers[0][1]
+            sec_from = losers[0][1]
+        else:
+            sec_area = 0
+
+        if sec_area > 0 and sec_to != sec_from:
+            change_events.append({
+                "change_id": change_id,
+                "region_id": region["region_id"],
+                "from_land_cover_id": LC_BY_NAME[sec_from],
+                "to_land_cover_id": LC_BY_NAME[sec_to],
+                "start_date": date(2021, 1, 1).isoformat(),
+                "end_date": date(2025, 10, 1).isoformat(),
+                "changed_area": sec_area,
+            })
+            change_id += 1
 
 # ---------------------------------------------------------------
 # 7. WRITE CSVs
